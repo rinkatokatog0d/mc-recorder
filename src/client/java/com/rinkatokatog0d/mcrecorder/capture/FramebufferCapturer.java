@@ -1,12 +1,15 @@
 package com.rinkatokatog0d.mcrecorder.capture;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.config.RecorderConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 
+import java.nio.ByteBuffer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class FramebufferCapturer {
@@ -14,6 +17,8 @@ public final class FramebufferCapturer {
     private final RecorderConfig config;
     private final AtomicBoolean captureInFlight = new AtomicBoolean(false);
 
+    private GpuBuffer readbackBuffer;
+    private int readbackBufferSize;
     private long nextCaptureNanos;
 
     public FramebufferCapturer(VideoRecorder recorder, RecorderConfig config) {
@@ -54,37 +59,66 @@ public final class FramebufferCapturer {
 
         if (width != recorder.getCaptureWidth() || height != recorder.getCaptureHeight()) {
             captureInFlight.set(false);
+            release();
             String saved = recorder.stop();
             McRecorderClient.notifyPlayer(client,
                 "§e[MC-Recorder]§r Window resized — stopped and saved recording: §f" + saved);
             return;
         }
 
-        Screenshot.takeScreenshot(target, image -> {
-            try (NativeImage nativeImage = image) {
-                if (!recorder.isRecording()) {
+        GpuTexture colorTexture = target.getColorTexture();
+        if (colorTexture == null) {
+            captureInFlight.set(false);
+            return;
+        }
+
+        int requiredBytes = width * height * 4;
+        ensureBuffer(requiredBytes);
+
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        GpuBuffer buf = this.readbackBuffer;
+        encoder.copyTextureToBuffer(colorTexture, buf, 0, () -> {
+            try {
+                if (!recorder.isRecording() || buf.isClosed()) {
                     return;
                 }
-                int w = nativeImage.getWidth();
-                int h = nativeImage.getHeight();
-                if (w != recorder.getCaptureWidth() || h != recorder.getCaptureHeight()) {
+                byte[] frameBytes = recorder.borrowFrameBuffer(requiredBytes);
+                if (frameBytes == null) {
                     return;
                 }
-                byte[] rgba = new byte[w * h * 4];
-                int idx = 0;
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        int argb = nativeImage.getPixel(x, y);
-                        rgba[idx++] = (byte) ((argb >> 16) & 0xFF);
-                        rgba[idx++] = (byte) ((argb >> 8) & 0xFF);
-                        rgba[idx++] = (byte) (argb & 0xFF);
-                        rgba[idx++] = (byte) ((argb >>> 24) & 0xFF);
-                    }
+                try (GpuBuffer.MappedView view = RenderSystem.getDevice()
+                    .createCommandEncoder()
+                    .mapBuffer(buf, true, false)) {
+                    ByteBuffer data = view.data();
+                    data.position(0);
+                    data.get(frameBytes, 0, requiredBytes);
                 }
-                recorder.offerFrame(rgba);
+                recorder.offerFrame(frameBytes);
             } finally {
                 captureInFlight.set(false);
             }
-        });
+        }, 0);
+    }
+
+    private void ensureBuffer(int requiredBytes) {
+        if (readbackBuffer == null || readbackBuffer.isClosed() || readbackBufferSize != requiredBytes) {
+            release();
+            readbackBuffer = RenderSystem.getDevice().createBuffer(
+                () -> "MC-Recorder Readback",
+                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                requiredBytes
+            );
+            readbackBufferSize = requiredBytes;
+        }
+    }
+
+    public void release() {
+        if (readbackBuffer != null) {
+            if (!readbackBuffer.isClosed()) {
+                readbackBuffer.close();
+            }
+            readbackBuffer = null;
+            readbackBufferSize = 0;
+        }
     }
 }
