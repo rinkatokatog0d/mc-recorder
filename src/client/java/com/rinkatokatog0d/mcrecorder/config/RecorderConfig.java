@@ -20,7 +20,7 @@ public final class RecorderConfig {
     public int targetFps = 60;
     public int crf = 18;
     public String codec = "libx264";
-    public String preset = "veryfast";
+    public String preset = "ultrafast";
     public String container = "mp4";
     public String ffmpegPath = "ffmpeg";
     public String outputFolder = "recordings";
@@ -64,7 +64,7 @@ public final class RecorderConfig {
         if (maxQueuedFrames < 2) maxQueuedFrames = 2;
         if (maxQueuedFrames > 60) maxQueuedFrames = 60;
         if (codec == null || codec.isBlank()) codec = "libx264";
-        if (preset == null || preset.isBlank()) preset = "veryfast";
+        if (preset == null || preset.isBlank()) preset = "ultrafast";
         if (container == null || container.isBlank()) container = "mp4";
         if (ffmpegPath == null || ffmpegPath.isBlank()) ffmpegPath = "ffmpeg";
         if (outputFolder == null || outputFolder.isBlank()) outputFolder = "recordings";
