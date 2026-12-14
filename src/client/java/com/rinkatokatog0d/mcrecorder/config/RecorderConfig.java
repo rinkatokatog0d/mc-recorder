@@ -1,0 +1,80 @@
+package com.rinkatokatog0d.mcrecorder.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.rinkatokatog0d.mcrecorder.McRecorderClient;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public final class RecorderConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance()
+        .getConfigDir()
+        .resolve("mc-recorder.json");
+
+    public int targetFps = 60;
+    public int crf = 18;
+    public String codec = "libx264";
+    public String preset = "veryfast";
+    public String container = "mp4";
+    public String ffmpegPath = "ffmpeg";
+    public String outputFolder = "recordings";
+    public boolean showHudOverlay = true;
+    public int maxQueuedFrames = 12;
+
+    public static RecorderConfig load() {
+        if (Files.exists(CONFIG_PATH)) {
+            try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
+                RecorderConfig loaded = GSON.fromJson(reader, RecorderConfig.class);
+                if (loaded != null) {
+                    loaded.validate();
+                    return loaded;
+                }
+            } catch (Exception e) {
+                McRecorderClient.LOGGER.warn("Failed to read mc-recorder.json, using defaults", e);
+            }
+        }
+        RecorderConfig defaults = new RecorderConfig();
+        defaults.save();
+        return defaults;
+    }
+
+    public void save() {
+        validate();
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
+                GSON.toJson(this, writer);
+            }
+        } catch (IOException e) {
+            McRecorderClient.LOGGER.error("Failed to save mc-recorder.json", e);
+        }
+    }
+
+    public void validate() {
+        if (targetFps < 15) targetFps = 15;
+        if (targetFps > 240) targetFps = 240;
+        if (crf < 10) crf = 10;
+        if (crf > 35) crf = 35;
+        if (maxQueuedFrames < 2) maxQueuedFrames = 2;
+        if (maxQueuedFrames > 60) maxQueuedFrames = 60;
+        if (codec == null || codec.isBlank()) codec = "libx264";
+        if (preset == null || preset.isBlank()) preset = "veryfast";
+        if (container == null || container.isBlank()) container = "mp4";
+        if (ffmpegPath == null || ffmpegPath.isBlank()) ffmpegPath = "ffmpeg";
+        if (outputFolder == null || outputFolder.isBlank()) outputFolder = "recordings";
+    }
+
+    public Path resolveOutputDirectory() {
+        Path configured = Path.of(outputFolder);
+        if (configured.isAbsolute()) {
+            return configured;
+        }
+        return FabricLoader.getInstance().getGameDir().resolve(configured);
+    }
+}

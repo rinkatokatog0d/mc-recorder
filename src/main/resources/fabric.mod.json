@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "mc-recorder",
+  "version": "${version}",
+  "name": "MC-Recorder",
+  "description": "Lightweight in-game Minecraft 26.1.2 video recorder powered by FFmpeg with Blaze3D frame capture, async encoding, HUD overlay, keybinds, and an in-game settings screen.",
+  "authors": [
+    "rinkatokatog0d"
+  ],
+  "contact": {
+    "homepage": "https://github.com/rinkatokatog0d/mc-recorder",
+    "sources": "https://github.com/rinkatokatog0d/mc-recorder",
+    "issues": "https://github.com/rinkatokatog0d/mc-recorder/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/mc-recorder/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.rinkatokatog0d.mcrecorder.McRecorderClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "mc-recorder.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

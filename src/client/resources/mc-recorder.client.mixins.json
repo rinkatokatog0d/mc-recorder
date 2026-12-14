@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.rinkatokatog0d.mcrecorder.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "GameRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
