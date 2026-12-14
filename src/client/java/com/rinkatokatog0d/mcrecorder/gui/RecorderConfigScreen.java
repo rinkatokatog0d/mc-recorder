@@ -3,7 +3,7 @@ package com.rinkatokatog0d.mcrecorder.gui;
 import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.config.RecorderConfig;
 import com.rinkatokatog0d.mcrecorder.util.FfmpegLocator;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -46,33 +46,28 @@ public final class RecorderConfigScreen extends Screen {
         int y = 40;
         int rowStep = 26;
 
-        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + " FPS"))
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + " FPS"), FPS_OPTIONS.contains(config.targetFps) ? config.targetFps : 60)
             .withValues(FPS_OPTIONS)
-            .withInitialValue(FPS_OPTIONS.contains(config.targetFps) ? config.targetFps : 60)
             .create(leftCol, y, 150, 20, Component.literal("Framerate"), (btn, val) -> config.targetFps = val));
 
-        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v))
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v)), CRF_OPTIONS.contains(config.crf) ? config.crf : 18
             .withValues(CRF_OPTIONS)
-            .withInitialValue(CRF_OPTIONS.contains(config.crf) ? config.crf : 18)
             .create(rightCol, y, 150, 20, Component.literal("Quality"), (btn, val) -> config.crf = val));
 
         y += rowStep;
 
-        this.addRenderableWidget(CycleButton.<String>builder(Component::literal)
+        this.addRenderableWidget(CycleButton.<String>builder(Component::literal, CODEC_OPTIONS.contains(config.codec) ? config.codec : "libx264")
             .withValues(CODEC_OPTIONS)
-            .withInitialValue(CODEC_OPTIONS.contains(config.codec) ? config.codec : "libx264")
             .create(leftCol, y, 150, 20, Component.literal("Codec"), (btn, val) -> config.codec = val));
 
-        this.addRenderableWidget(CycleButton.<String>builder(Component::literal)
+        this.addRenderableWidget(CycleButton.<String>builder(Component::literal, PRESET_OPTIONS.contains(config.preset) ? config.preset : "veryfast")
             .withValues(PRESET_OPTIONS)
-            .withInitialValue(PRESET_OPTIONS.contains(config.preset) ? config.preset : "veryfast")
             .create(rightCol, y, 150, 20, Component.literal("Preset"), (btn, val) -> config.preset = val));
 
         y += rowStep;
 
-        this.addRenderableWidget(CycleButton.<String>builder(s -> Component.literal(s.toUpperCase()))
+        this.addRenderableWidget(CycleButton.<String>builder(s -> Component.literal(s.toUpperCase()), CONTAINER_OPTIONS.contains(config.container) ? config.container : "mp4")
             .withValues(CONTAINER_OPTIONS)
-            .withInitialValue(CONTAINER_OPTIONS.contains(config.container) ? config.container : "mp4")
             .create(leftCol, y, 150, 20, Component.literal("Format"), (btn, val) -> config.container = val));
 
         this.addRenderableWidget(CycleButton.onOffBuilder(config.showHudOverlay)
