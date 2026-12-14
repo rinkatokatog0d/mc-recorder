@@ -5,7 +5,7 @@ import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.capture.VideoRecorder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
