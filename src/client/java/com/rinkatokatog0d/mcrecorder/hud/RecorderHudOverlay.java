@@ -2,7 +2,7 @@ package com.rinkatokatog0d.mcrecorder.hud;
 
 import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.capture.VideoRecorder;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
