@@ -50,7 +50,7 @@ public final class RecorderConfigScreen extends Screen {
             .withValues(FPS_OPTIONS)
             .create(leftCol, y, 150, 20, Component.literal("Framerate"), (btn, val) -> config.targetFps = val));
 
-        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v)), CRF_OPTIONS.contains(config.crf) ? config.crf : 18
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v)), CRF_OPTIONS.contains(config.crf) ? config.crf : 18)
             .withValues(CRF_OPTIONS)
             .create(rightCol, y, 150, 20, Component.literal("Quality"), (btn, val) -> config.crf = val));
 
