@@ -8,7 +8,7 @@ if [ ! -d .git ]; then
 fi
 
 git add .
-git commit -m "Initial commit: MC-Recorder Fabric 26.1.2 (Java 25) mod" || true
+git commit -m "Optimize MC-Recorder v1.0.2 (ring buffer + FFmpeg tuning)" || true
 
 if git remote get-url origin >/dev/null 2>&1; then
   git remote set-url origin "$REPO_URL"

@@ -77,6 +77,9 @@ public final class McRecorderClient implements ClientModInitializer {
             if (videoRecorder != null && videoRecorder.isActive()) {
                 videoRecorder.stop();
             }
+            if (framebufferCapturer != null) {
+                framebufferCapturer.release();
+            }
         });
 
         LOGGER.info("MC-Recorder initialized for Minecraft 26.1.2 (FFmpeg target: {})", config.ffmpegPath);

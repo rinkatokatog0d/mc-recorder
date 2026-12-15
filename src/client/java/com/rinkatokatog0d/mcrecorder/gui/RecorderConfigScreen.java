@@ -3,13 +3,13 @@ package com.rinkatokatog0d.mcrecorder.gui;
 import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.config.RecorderConfig;
 import com.rinkatokatog0d.mcrecorder.util.FfmpegLocator;
-import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +21,7 @@ public final class RecorderConfigScreen extends Screen {
     private static final List<String> CODEC_OPTIONS = List.of("libx264", "h264_nvenc", "h264_vaapi", "libx265");
     private static final List<String> PRESET_OPTIONS = List.of("ultrafast", "superfast", "veryfast", "fast", "medium");
     private static final List<Integer> CRF_OPTIONS = List.of(14, 16, 18, 20, 23, 26);
+    private static final List<Integer> SCALE_OPTIONS = List.of(100, 75, 50);
     private static final List<String> CONTAINER_OPTIONS = List.of("mp4", "mkv");
 
     private final Screen parent;
@@ -43,40 +44,41 @@ public final class RecorderConfigScreen extends Screen {
         int centerX = this.width / 2;
         int leftCol = centerX - 155;
         int rightCol = centerX + 5;
-        int y = 40;
-        int rowStep = 26;
+        int y = 34;
+        int rowStep = 24;
 
-        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + " FPS"))
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + " FPS"), FPS_OPTIONS.contains(config.targetFps) ? config.targetFps : 60)
             .withValues(FPS_OPTIONS)
-            .withInitialValue(FPS_OPTIONS.contains(config.targetFps) ? config.targetFps : 60)
             .create(leftCol, y, 150, 20, Component.literal("Framerate"), (btn, val) -> config.targetFps = val));
 
-        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v))
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal("CRF " + v), CRF_OPTIONS.contains(config.crf) ? config.crf : 20)
             .withValues(CRF_OPTIONS)
-            .withInitialValue(CRF_OPTIONS.contains(config.crf) ? config.crf : 18)
             .create(rightCol, y, 150, 20, Component.literal("Quality"), (btn, val) -> config.crf = val));
 
         y += rowStep;
 
-        this.addRenderableWidget(CycleButton.<String>builder(Component::literal)
+        this.addRenderableWidget(CycleButton.<String>builder(Component::literal, CODEC_OPTIONS.contains(config.codec) ? config.codec : "libx264")
             .withValues(CODEC_OPTIONS)
-            .withInitialValue(CODEC_OPTIONS.contains(config.codec) ? config.codec : "libx264")
             .create(leftCol, y, 150, 20, Component.literal("Codec"), (btn, val) -> config.codec = val));
 
-        this.addRenderableWidget(CycleButton.<String>builder(Component::literal)
+        this.addRenderableWidget(CycleButton.<String>builder(Component::literal, PRESET_OPTIONS.contains(config.preset) ? config.preset : "ultrafast")
             .withValues(PRESET_OPTIONS)
-            .withInitialValue(PRESET_OPTIONS.contains(config.preset) ? config.preset : "veryfast")
             .create(rightCol, y, 150, 20, Component.literal("Preset"), (btn, val) -> config.preset = val));
 
         y += rowStep;
 
-        this.addRenderableWidget(CycleButton.<String>builder(s -> Component.literal(s.toUpperCase()))
+        this.addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + "%"), SCALE_OPTIONS.contains(config.captureScalePercent) ? config.captureScalePercent : 100)
+            .withValues(SCALE_OPTIONS)
+            .create(leftCol, y, 150, 20, Component.literal("Scale"), (btn, val) -> config.captureScalePercent = val));
+
+        this.addRenderableWidget(CycleButton.<String>builder(s -> Component.literal(s.toUpperCase()), CONTAINER_OPTIONS.contains(config.container) ? config.container : "mp4")
             .withValues(CONTAINER_OPTIONS)
-            .withInitialValue(CONTAINER_OPTIONS.contains(config.container) ? config.container : "mp4")
-            .create(leftCol, y, 150, 20, Component.literal("Format"), (btn, val) -> config.container = val));
+            .create(rightCol, y, 150, 20, Component.literal("Format"), (btn, val) -> config.container = val));
+
+        y += rowStep;
 
         this.addRenderableWidget(CycleButton.onOffBuilder(config.showHudOverlay)
-            .create(rightCol, y, 150, 20, Component.literal("HUD Overlay"), (btn, val) -> config.showHudOverlay = val));
+            .create(leftCol, y, 310, 20, Component.literal("HUD Overlay"), (btn, val) -> config.showHudOverlay = val));
 
         y += rowStep + 14;
 
@@ -92,7 +94,7 @@ public final class RecorderConfigScreen extends Screen {
         this.outputFolderField.setValue(config.outputFolder);
         this.addRenderableWidget(this.outputFolderField);
 
-        y += rowStep + 10;
+        y += rowStep + 8;
 
         boolean active = McRecorderClient.getVideoRecorder().isActive();
         this.addRenderableWidget(Button.builder(
@@ -126,7 +128,7 @@ public final class RecorderConfigScreen extends Screen {
                 config.save();
                 this.onClose();
             }
-        ).bounds(centerX - 100, this.height - 32, 200, 20).build());
+        ).bounds(centerX - 100, this.height - 28, 200, 20).build());
     }
 
     private void applyTextFields() {
@@ -144,11 +146,11 @@ public final class RecorderConfigScreen extends Screen {
         int centerX = this.width / 2;
         int leftCol = centerX - 155;
 
-        graphics.centeredText(this.font, this.title, centerX, 14, 0xFFFFFFFF);
+        graphics.centeredText(this.font, this.title, centerX, 12, 0xFFFFFFFF);
 
         String ffmpegStatus = ffmpegAvailable ? "§aFFmpeg detected" : "§cFFmpeg not found in PATH";
-        graphics.text(this.font, "FFmpeg Executable (" + ffmpegStatus + "§r):", leftCol, 120, 0xFFD0D0D8, false);
-        graphics.text(this.font, "Recordings Output Folder:", leftCol, 160, 0xFFD0D0D8, false);
+        graphics.text(this.font, "FFmpeg Executable (" + ffmpegStatus + "§r):", leftCol, 132, 0xFFD0D0D8, false);
+        graphics.text(this.font, "Recordings Output Folder:", leftCol, 170, 0xFFD0D0D8, false);
     }
 
     @Override

@@ -4,10 +4,10 @@ import com.rinkatokatog0d.mcrecorder.McRecorderClient;
 import com.rinkatokatog0d.mcrecorder.config.RecorderConfig;
 import com.rinkatokatog0d.mcrecorder.util.FfmpegLocator;
 
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -27,6 +27,7 @@ public final class VideoRecorder {
     }
 
     private static final DateTimeFormatter FILE_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
+    private static final int PIPE_BUFFER_BYTES = 1024 * 1024;
 
     private final RecorderConfig config;
     private volatile State state = State.IDLE;
@@ -35,6 +36,7 @@ public final class VideoRecorder {
     private final AtomicLong droppedFrames = new AtomicLong(0);
 
     private ArrayBlockingQueue<byte[]> frameQueue;
+    private ArrayBlockingQueue<byte[]> freeBuffers;
     private Process ffmpegProcess;
     private Thread writerThread;
     private Thread logThread;
@@ -42,6 +44,7 @@ public final class VideoRecorder {
 
     private int captureWidth;
     private int captureHeight;
+    private int frameByteSize;
     private long startTimeNanos;
     private long pausedAccumulatedNanos;
     private long pauseStartedNanos;
@@ -65,6 +68,7 @@ public final class VideoRecorder {
 
         this.captureWidth = width;
         this.captureHeight = height;
+        this.frameByteSize = width * height * 4;
 
         Path outDir = config.resolveOutputDirectory();
         try {
@@ -96,7 +100,13 @@ public final class VideoRecorder {
         this.pausedAccumulatedNanos = 0;
         this.pauseStartedNanos = 0;
 
+        int poolSize = config.maxQueuedFrames + 3;
         this.frameQueue = new ArrayBlockingQueue<>(config.maxQueuedFrames);
+        this.freeBuffers = new ArrayBlockingQueue<>(poolSize);
+        for (int i = 0; i < poolSize; i++) {
+            this.freeBuffers.offer(new byte[this.frameByteSize]);
+        }
+
         this.acceptingFrames.set(true);
         this.state = State.RECORDING;
 
@@ -113,7 +123,11 @@ public final class VideoRecorder {
         cmd.add("-loglevel");
         cmd.add("warning");
 
-        // Raw top-down RGBA video input from Blaze3D Screenshot readback
+        if (config.codec.equals("h264_vaapi")) {
+            cmd.add("-vaapi_device");
+            cmd.add("/dev/dri/renderD128");
+        }
+
         cmd.add("-f");
         cmd.add("rawvideo");
         cmd.add("-pix_fmt");
@@ -125,23 +139,44 @@ public final class VideoRecorder {
         cmd.add("-i");
         cmd.add("-");
 
-        // Ensure even dimensions for yuv420p
+        StringBuilder vf = new StringBuilder("vflip");
+        if (config.captureScalePercent == 75 || config.captureScalePercent == 50) {
+            double scale = config.captureScalePercent / 100.0;
+            vf.append(",scale=trunc(iw*").append(scale).append("/2)*2:trunc(ih*").append(scale).append("/2)*2:flags=fast_bilinear");
+        } else {
+            vf.append(",pad=ceil(iw/2)*2:ceil(ih/2)*2");
+        }
+
+        if (config.codec.equals("h264_vaapi")) {
+            vf.append(",format=nv12,hwupload");
+        }
+
         cmd.add("-vf");
-        cmd.add("pad=ceil(iw/2)*2:ceil(ih/2)*2");
+        cmd.add(vf.toString());
 
         cmd.add("-c:v");
         cmd.add(config.codec);
-        cmd.add("-pix_fmt");
-        cmd.add("yuv420p");
 
         if (config.codec.equals("libx264") || config.codec.equals("libx265")) {
+            cmd.add("-pix_fmt");
+            cmd.add("yuv420p");
             cmd.add("-preset");
             cmd.add(config.preset);
+            cmd.add("-tune");
+            cmd.add("zerolatency");
             cmd.add("-crf");
             cmd.add(String.valueOf(config.crf));
+            if (config.encoderThreads > 0) {
+                cmd.add("-threads");
+                cmd.add(String.valueOf(config.encoderThreads));
+            }
         } else if (config.codec.equals("h264_nvenc")) {
+            cmd.add("-pix_fmt");
+            cmd.add("yuv420p");
             cmd.add("-preset");
             cmd.add("p4");
+            cmd.add("-tune");
+            cmd.add("ll");
             cmd.add("-cq");
             cmd.add(String.valueOf(config.crf));
         } else if (config.codec.equals("h264_vaapi")) {
@@ -160,12 +195,15 @@ public final class VideoRecorder {
 
     private void startWriterThread(Process process) {
         this.writerThread = new Thread(() -> {
-            try (OutputStream stdin = process.getOutputStream()) {
+            try (BufferedOutputStream stdin = new BufferedOutputStream(process.getOutputStream(), PIPE_BUFFER_BYTES)) {
                 while (acceptingFrames.get() || !frameQueue.isEmpty()) {
                     byte[] frame = frameQueue.poll(50, TimeUnit.MILLISECONDS);
                     if (frame != null) {
                         stdin.write(frame);
                         encodedFrames.incrementAndGet();
+                        if (freeBuffers != null) {
+                            freeBuffers.offer(frame);
+                        }
                     }
                 }
                 stdin.flush();
@@ -195,13 +233,33 @@ public final class VideoRecorder {
         this.logThread.start();
     }
 
+    public byte[] borrowFrameBuffer(int requiredBytes) {
+        if (state != State.RECORDING || !acceptingFrames.get() || freeBuffers == null || requiredBytes != frameByteSize) {
+            return null;
+        }
+        byte[] buf = freeBuffers.poll();
+        if (buf == null) {
+            droppedFrames.incrementAndGet();
+        }
+        return buf;
+    }
+
     public boolean offerFrame(byte[] rgbaBytes) {
+        if (rgbaBytes == null) {
+            return false;
+        }
         if (state != State.RECORDING || !acceptingFrames.get() || frameQueue == null) {
+            if (freeBuffers != null) {
+                freeBuffers.offer(rgbaBytes);
+            }
             return false;
         }
         boolean offered = frameQueue.offer(rgbaBytes);
         if (!offered) {
             droppedFrames.incrementAndGet();
+            if (freeBuffers != null) {
+                freeBuffers.offer(rgbaBytes);
+            }
         }
         return offered;
     }
@@ -247,6 +305,10 @@ public final class VideoRecorder {
                 ffmpegProcess.destroyForcibly();
             }
             ffmpegProcess = null;
+        }
+
+        if (freeBuffers != null) {
+            freeBuffers.clear();
         }
 
         String saved = currentOutputFile != null ? currentOutputFile.toAbsolutePath().toString() : "";

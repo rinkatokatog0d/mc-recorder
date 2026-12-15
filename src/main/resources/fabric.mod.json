@@ -3,7 +3,7 @@
   "id": "mc-recorder",
   "version": "${version}",
   "name": "MC-Recorder",
-  "description": "Lightweight in-game Minecraft 26.1.2 video recorder powered by FFmpeg with Blaze3D frame capture, async encoding, HUD overlay, keybinds, and an in-game settings screen.",
+  "description": "Lightweight in-game Minecraft 26.1.2 video recorder powered by FFmpeg with Blaze3D ring-buffer capture, async encoding, HUD overlay, keybinds, and an in-game settings screen.",
   "authors": [
     "rinkatokatog0d"
   ],
