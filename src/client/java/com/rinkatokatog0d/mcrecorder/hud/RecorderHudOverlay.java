@@ -10,7 +10,10 @@ import net.minecraft.util.Util;
 public final class RecorderHudOverlay {
     private static long lastSecond = -1L;
     private static long lastFrames = -1L;
+    private static long lastDropped = -1L;
     private static boolean lastPaused = false;
+    private static boolean lastReplay = false;
+    private static boolean lastShowDropped = true;
     private static String cachedText = "";
     private static int cachedTextWidth = 0;
 
@@ -31,17 +34,31 @@ public final class RecorderHudOverlay {
 
         long elapsed = recorder.getElapsedSeconds();
         long frames = recorder.getEncodedFrames();
+        long dropped = recorder.getDroppedFrames();
         boolean paused = recorder.getState() == VideoRecorder.State.PAUSED;
+        boolean replay = recorder.isReplayMode();
+        boolean showDropped = config.showDroppedFrames;
 
-        if (elapsed != lastSecond || frames != lastFrames || paused != lastPaused) {
+        if (elapsed != lastSecond || frames != lastFrames || dropped != lastDropped
+            || paused != lastPaused || replay != lastReplay || showDropped != lastShowDropped) {
             lastSecond = elapsed;
             lastFrames = frames;
+            lastDropped = dropped;
             lastPaused = paused;
+            lastReplay = replay;
+            lastShowDropped = showDropped;
+
             long hours = elapsed / 3600;
             long minutes = (elapsed % 3600) / 60;
             long seconds = elapsed % 60;
-            cachedText = String.format("%s  %02d:%02d:%02d  (%df)",
-                paused ? "PAUSED" : "REC", hours, minutes, seconds, frames);
+            String label = paused ? "PAUSED" : (replay ? "RPL" : "REC");
+            if (showDropped) {
+                cachedText = String.format("%s  %02d:%02d:%02d  (%df | %dd)",
+                    label, hours, minutes, seconds, frames, dropped);
+            } else {
+                cachedText = String.format("%s  %02d:%02d:%02d  (%df)",
+                    label, hours, minutes, seconds, frames);
+            }
             cachedTextWidth = client.font.width(cachedText);
         }
 
@@ -55,7 +72,7 @@ public final class RecorderHudOverlay {
         int boxHeight = 18;
 
         graphics.fill(x, y, x + boxWidth, y + boxHeight, 0xCC0D0D14);
-        int accent = paused ? 0xFFF5A623 : 0xFFFF3B5C;
+        int accent = paused ? 0xFFF5A623 : (replay ? 0xFF38BDF8 : 0xFFFF3B5C);
         graphics.fill(x, y, x + boxWidth, y + 1, accent);
 
         if (paused || blinkOn) {
@@ -64,6 +81,7 @@ public final class RecorderHudOverlay {
             graphics.fill(dotX, dotY, dotX + 6, dotY + 6, accent);
         }
 
-        graphics.text(client.font, cachedText, x + padX + dotSpace, y + 5, 0xFFF2F2F7, false);
+        int textColor = (showDropped && dropped > 0) ? 0xFFFFD580 : 0xFFF2F2F7;
+        graphics.text(client.font, cachedText, x + padX + dotSpace, y + 5, textColor, false);
     }
 }

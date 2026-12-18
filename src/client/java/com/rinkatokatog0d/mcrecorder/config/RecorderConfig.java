@@ -21,13 +21,25 @@ public final class RecorderConfig {
     public int crf = 20;
     public int captureScalePercent = 100;
     public int encoderThreads = 2;
+    public int maxQueuedFrames = 12;
     public String codec = "libx264";
     public String preset = "ultrafast";
     public String container = "mp4";
     public String ffmpegPath = "ffmpeg";
     public String outputFolder = "recordings";
+
+    // HUD options
     public boolean showHudOverlay = true;
-    public int maxQueuedFrames = 12;
+    public boolean showDroppedFrames = true;
+
+    // Audio options (PulseAudio/PipeWire on Linux, dshow on Windows)
+    public boolean recordAudio = false;
+    public boolean recordMic = false;
+    public String audioDevice = "default";
+    public String micDevice = "default";
+
+    // Instant replay buffer (rolling MPEG-TS segments on disk)
+    public int replayBufferSeconds = 30;
 
     public static RecorderConfig load() {
         if (Files.exists(CONFIG_PATH)) {
@@ -70,11 +82,15 @@ public final class RecorderConfig {
         if (encoderThreads > 16) encoderThreads = 16;
         if (maxQueuedFrames < 2) maxQueuedFrames = 2;
         if (maxQueuedFrames > 60) maxQueuedFrames = 60;
+        if (replayBufferSeconds < 0) replayBufferSeconds = 0;
+        if (replayBufferSeconds > 120) replayBufferSeconds = 120;
         if (codec == null || codec.isBlank()) codec = "libx264";
         if (preset == null || preset.isBlank()) preset = "ultrafast";
         if (container == null || container.isBlank()) container = "mp4";
         if (ffmpegPath == null || ffmpegPath.isBlank()) ffmpegPath = "ffmpeg";
         if (outputFolder == null || outputFolder.isBlank()) outputFolder = "recordings";
+        if (audioDevice == null || audioDevice.isBlank()) audioDevice = "default";
+        if (micDevice == null || micDevice.isBlank()) micDevice = "default";
     }
 
     public Path resolveOutputDirectory() {

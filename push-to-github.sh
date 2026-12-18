@@ -7,14 +7,16 @@ if [ ! -d .git ]; then
   git init -b main
 fi
 
-git add .
-git commit -m "Initial commit: MC-Recorder Fabric 26.1.2 (Java 25) mod" || true
-
 if git remote get-url origin >/dev/null 2>&1; then
   git remote set-url origin "$REPO_URL"
 else
   git remote add origin "$REPO_URL"
 fi
 
+git fetch origin || true
+git add .
+git commit -m "MC-Recorder v1.1.0: audio capture, dropped-frame HUD, VAAPI fallback, config UI, instant replay buffer" || true
 git push -u origin main
-echo "Pushed successfully to $REPO_URL"
+git tag -f v1.1.0
+git push -f origin v1.1.0
+echo "Pushed v1.1.0 to $REPO_URL"

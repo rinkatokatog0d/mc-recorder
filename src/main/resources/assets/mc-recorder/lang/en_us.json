@@ -2,6 +2,7 @@
   "key.category.mc-recorder.main": "MC-Recorder",
   "key.mc-recorder.toggle": "Start / Stop Recording",
   "key.mc-recorder.pause": "Pause / Resume Recording",
+  "key.mc-recorder.replay_save": "Save Instant Replay Clip",
   "key.mc-recorder.settings": "Open Recorder Settings",
   "screen.mc-recorder.settings.title": "MC-Recorder Settings"
 }
