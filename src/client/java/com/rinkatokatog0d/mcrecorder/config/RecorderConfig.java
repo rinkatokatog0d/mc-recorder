@@ -18,7 +18,9 @@ public final class RecorderConfig {
         .resolve("mc-recorder.json");
 
     public int targetFps = 60;
-    public int crf = 18;
+    public int crf = 20;
+    public int captureScalePercent = 100;
+    public int encoderThreads = 2;
     public String codec = "libx264";
     public String preset = "ultrafast";
     public String container = "mp4";
@@ -61,6 +63,11 @@ public final class RecorderConfig {
         if (targetFps > 240) targetFps = 240;
         if (crf < 10) crf = 10;
         if (crf > 35) crf = 35;
+        if (captureScalePercent != 100 && captureScalePercent != 75 && captureScalePercent != 50) {
+            captureScalePercent = 100;
+        }
+        if (encoderThreads < 0) encoderThreads = 0;
+        if (encoderThreads > 16) encoderThreads = 16;
         if (maxQueuedFrames < 2) maxQueuedFrames = 2;
         if (maxQueuedFrames > 60) maxQueuedFrames = 60;
         if (codec == null || codec.isBlank()) codec = "libx264";
